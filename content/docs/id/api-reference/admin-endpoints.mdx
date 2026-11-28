@@ -5,21 +5,63 @@ description: Spesifikasi endpoint untuk modul Administrator BKI dan Superadmin
 
 Endpoint berikut diakses oleh akun ber-role `admin` atau `superadmin`.
 
+## Dashboard (`/api/admin/dashboard`)
+
+- `GET /api/admin/dashboard`: Ringkasan metrik BKI: jumlah siswa, alumni, perusahaan mitra, lowongan, lamaran, dan penempatan.
+
 ## Master Data Sekolah & DUDI
 
-- `/api/admin/students`: CRUD master data siswa aktif kelas 12.
+Setiap resource master data menyediakan rute CRUD standar (`GET` daftar, `POST` tambah, `GET /{id}` detail, `PUT /{id}` ubah, `DELETE /{id}` hapus) ditambah rute pendukung berikut:
+
+| Resource | Rute CRUD | Rute Tambahan |
+|---|---|---|
+| Siswa | `/api/admin/students` | `GET /options`, `POST /{student}/portfolios`, `DELETE /{student}/portfolios/{portfolio}` |
+| Alumni | `/api/admin/alumni` | `GET /options` |
+| Perusahaan DUDI | `/api/admin/companies` | `GET /options`, `PATCH /{company}/toggle-active` |
+| Departemen | `/api/admin/departments` | `GET /options`, `PATCH /{department}/toggle-active` |
+| Jurusan | `/api/admin/majors` | `GET /options`, `PATCH /{major}/toggle-active` |
+
+- `/api/admin/students`: CRUD master data siswa aktif kelas 12, termasuk unggah dan hapus berkas portofolio siswa oleh admin.
 - `/api/admin/alumni`: CRUD master data alumni (termasuk fitur upgrade siswa menjadi alumni).
 - `/api/admin/companies`: CRUD data mitra perusahaan DUDI dan toggle status aktif.
 - `/api/admin/departments`: CRUD data departemen vokasi.
 - `/api/admin/majors`: CRUD data kompetensi keahlian / jurusan.
+- `GET /api/admin/standard-types`: Daftar nilai referensi (`StandardType`) per kategori, misalnya `job_type`, `stage_type`, `placement_status`, dan `employment_status`.
+
+## Lowongan Kerja (`/api/admin/job-vacancies`)
+
+Admin dapat mengelola lowongan atas nama perusahaan mitra mana pun.
+
+- `GET /api/admin/job-vacancies`: Daftar seluruh lowongan kerja.
+- `GET /api/admin/job-vacancies/options`: Opsi dropdown perusahaan, status, target pelamar, dan tipe kerja.
+- `POST /api/admin/job-vacancies`: Membuat lowongan (`StoreJobVacancyRequest`).
+- `GET /api/admin/job-vacancies/{id}`: Detail lowongan.
+- `PUT /api/admin/job-vacancies/{id}`: Memperbarui lowongan (`UpdateJobVacancyRequest`).
+- `PATCH /api/admin/job-vacancies/{id}/toggle-active`: Mengubah status aktif/non-aktif lowongan.
+- `DELETE /api/admin/job-vacancies/{id}`: Menghapus lowongan.
 
 ## Monitoring Seleksi & Presensi
 
 - `GET /api/admin/recruitment-selections`: Rekapitulasi progres seleksi seluruh lowongan secara view-only.
+- `GET /api/admin/attendances/vacancies`: Opsi filter lowongan untuk halaman validasi presensi.
+- `GET /api/admin/attendances/stage-summaries`: Ringkasan jumlah presensi `pending` per tahapan tes (filter opsional `job_vacancy_id`).
 - `GET /api/admin/attendances/queue`: Antrean presensi peserta tes seleksi yang menunggu validasi petugas BKI.
 - `GET /api/admin/attendances/history`: Riwayat presensi peserta yang telah divalidasi.
-- `PATCH /api/admin/attendances/{id}/validate`: Validasi kehadiran satu peserta.
-- `PATCH /api/admin/attendances/bulk-validate`: Validasi kehadiran massal.
+- `PATCH /api/admin/attendances/{id}/validate`: Validasi kehadiran satu peserta (`ValidateAttendanceRequest`).
+- `PATCH /api/admin/attendances/bulk-validate`: Validasi kehadiran massal (`BulkValidateAttendanceRequest`, field `attendance_ids: [...]`).
+
+Kedua rute validasi menerima `validation_status` (`verified` atau `rejected`), `notes` (opsional, maks 1000 karakter), dan `system_action` (opsional). Alur lengkapnya ada di halaman [Validasi Presensi](/id/docs/business-flow/attendance-validation).
+
+## Tracer Study (`/api/admin/tracer-studies`)
+
+- `GET /api/admin/tracer-studies`: Daftar data tracer study alumni (terpaginasi + filter).
+- `GET /api/admin/tracer-studies/metrics`: Ringkasan jumlah responden per status kerja.
+- `GET /api/admin/tracer-studies/options`: Opsi dropdown status kerja, relevansi, dan rentang penghasilan.
+- `POST /api/admin/tracer-studies/sync`: Membuat data tracer study dari data penempatan kerja yang belum memiliki tracer study.
+- `POST /api/admin/tracer-studies`: Menambah data tracer study (`StoreAdminTracerStudyRequest`).
+- `GET /api/admin/tracer-studies/{id}`: Detail tracer study.
+- `PUT /api/admin/tracer-studies/{id}`: Memperbarui tracer study (`UpdateAdminTracerStudyRequest`).
+- `DELETE /api/admin/tracer-studies/{id}`: Menghapus tracer study.
 
 ## Rekapitulasi Laporan (`/api/admin/reports`)
 
@@ -29,11 +71,23 @@ Endpoint berikut diakses oleh akun ber-role `admin` atau `superadmin`.
 - `GET /api/admin/reports/absorption`: Laporan keterserapan kerja siswa kelas 12 dan alumni.
 - `GET /api/admin/reports/tracer-study`: Laporan tracer study, masa tunggu, dan sebaran wilayah kerja.
 
-## Manajemen Pengguna (`/api/admin/users`) *(Khusus Superadmin)*
+## Template Pesan (`/api/admin/message-templates`)
+
+- `GET /api/admin/message-templates`: Daftar template notifikasi dan email.
+- `GET /api/admin/message-templates/{id}`: Detail template.
+- `PUT /api/admin/message-templates/{id}`: Mengubah `subject`, `body`, dan `is_active` (`UpdateMessageTemplateRequest`).
+
+Daftar kode template dan cara kerjanya dijelaskan di halaman [Notifikasi & Template Pesan](/id/docs/business-flow/notifications).
+
+## Manajemen Pengguna & Hak Akses *(Khusus Superadmin)*
 
 - `GET /api/admin/users`: Daftar akun pengguna (siswa, alumni, HRD, admin).
-- `POST /api/admin/users`: Membuat akun baru.
-- `PUT /api/admin/users/{id}`: Mengubah informasi akun.
-- `PATCH /api/admin/users/{id}/toggle-active`: Mengaktifkan / menonaktifkan akun pengguna.
-- `POST /api/admin/users/{id}/reset-password`: Reset password manual oleh Superadmin.
+- `GET /api/admin/users/options`: Opsi dropdown role dan perusahaan.
+- `POST /api/admin/users`: Membuat akun baru (`StoreUserRequest`).
+- `GET /api/admin/users/{id}`: Detail akun.
+- `PUT /api/admin/users/{id}`: Mengubah informasi akun (`UpdateUserRequest`).
+- `PATCH /api/admin/users/{id}/toggle-active`: Mengaktifkan / menonaktifkan akun pengguna. Menonaktifkan akun juga mencabut seluruh token Sanctum miliknya.
+- `POST /api/admin/users/{id}/reset-password`: Reset password manual oleh Superadmin (`ResetUserPasswordRequest`, field `password` minimal 6 karakter).
 - `DELETE /api/admin/users/{id}`: Menghapus akun pengguna.
+- `GET /api/admin/access-menus`: Matriks hak akses menu per role.
+- `POST /api/admin/access-menus`: Menyimpan daftar menu untuk satu role (`UpdateAccessMenuRequest`, field `role` dan `menu_ids: [...]`).

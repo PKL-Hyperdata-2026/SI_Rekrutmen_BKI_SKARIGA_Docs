@@ -1,0 +1,64 @@
+---
+title: Deployment & CI
+description: GitHub Actions pipelines and deployment steps for the backend, frontend, and documentation
+---
+
+The backend, frontend, and documentation live in separate repositories. Each has a `.github/workflows/deploy.yml` workflow that runs on `pull_request` and `push` to the `main` branch.
+
+Each workflow has two jobs:
+
+1. **Validate:** runs for pull requests and pushes. A pull request can only be merged if this job passes.
+2. **Deploy to production:** runs after validation passes on a push to `main`. Deployment is done over SSH to the server using the `SSH_PRIVATE_KEY`, `SSH_HOST`, `SSH_USER`, and `SSH_PORT` secrets.
+
+## Backend
+
+Validation stage:
+
+| Step | Command |
+|---|---|
+| Install dependencies | `composer install --no-interaction --prefer-dist --no-progress` |
+| Prepare environment | Copy `.env.example` and run `php artisan key:generate` |
+| Run tests | `composer test` |
+| Compile Blade | `php artisan view:cache` |
+| Build assets | `npm ci` then `npm run build` |
+
+Deployment stage on the server (`/var/www/si-rekrutmen/backend`):
+
+1. `php artisan down --retry=15`
+2. Sync source with `rsync`
+3. `composer install --no-dev --optimize-autoloader`
+4. `php artisan migrate --force`
+5. `php artisan view:cache`
+6. Build front-end assets
+7. `php artisan config:cache`
+8. `php artisan octane:reload`
+9. `php artisan queue:restart`
+10. `php artisan reverb:restart`
+11. `php artisan up`
+
+## Frontend
+
+Validation stage:
+
+| Step | Command |
+|---|---|
+| Check build variables | Ensure `VITE_API_URL` and the `VITE_REVERB_*` variables are available |
+| Install dependencies | `bun install --frozen-lockfile` |
+| Lint | `bun run lint` |
+| Type-check & build | `bun run build` |
+
+The deployment stage uploads the build output (`dist/`) to the server with `rsync`, adjusts file ownership, then validates and reloads nginx.
+
+Vitest tests (`bun run test`) are not run in CI, so run them locally before opening a pull request.
+
+## Documentation
+
+Validation stage:
+
+| Step | Command |
+|---|---|
+| Install dependencies | `bun install --frozen-lockfile` |
+| Type-check | `bun run types:check` |
+| Build | `bun run build` |
+
+The deployment stage syncs the source to `/var/www/si-rekrutmen/documentation`, runs `bun install` and `bun run build` on the server, then reloads the `si-rekrutmen-docs` PM2 process.

@@ -51,3 +51,23 @@ Sistem membedakan izin akses melalui middleware `role:{peran}`:
 | `alumni` | Lulusan: mengelola profil, mengajukan lamaran lowongan alumni, dan mengisi tracer study |
 
 Middleware `RBAC` secara otomatis mengizinkan `superadmin` mengakses semua endpoint yang diproteksi `role:admin`.
+
+## 3. Endpoint Autentikasi
+
+Endpoint publik (tanpa token):
+
+- `POST /api/login`: Login dengan `email` dan `password` (`LoginRequest`). Mengembalikan token Sanctum dan data user.
+- `POST /api/forgot-password`: Meminta tautan reset password ke email (`ForgotPasswordRequest`, field `email`). Dibatasi `throttle:6,1`.
+- `POST /api/reset-password`: Menyimpan password baru (`ResetPasswordRequest`, field `token`, `email`, `password`, `password_confirmation`). Dibatasi `throttle:6,1`.
+
+Endpoint yang memerlukan `Authorization: Bearer <token>`:
+
+- `GET /api/me`: Data user yang sedang login beserta relasi perusahaan (untuk akun HRD).
+- `GET /api/me/menus`: Daftar menu sidebar yang diizinkan untuk role user, sesuai matriks hak akses (`AccessMenuService::getUserMenus`).
+- `POST /api/logout`: Mencabut token Sanctum yang sedang dipakai.
+
+Alur lengkap reset password dijelaskan di halaman [Reset Password](/id/docs/business-flow/password-reset).
+
+## 4. Akun Nonaktif
+
+Middleware `EnsureAccountIsActive` menolak request dari akun yang dinonaktifkan Admin atau Superadmin. Saat akun dinonaktifkan, seluruh token Sanctum milik akun tersebut juga dicabut sehingga sesi yang sedang berjalan langsung berakhir.

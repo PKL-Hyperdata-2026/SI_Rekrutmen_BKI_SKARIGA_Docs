@@ -3,6 +3,8 @@
   "pages": [
     "index",
     "backend",
-    "frontend"
+    "frontend",
+    "database",
+    "realtime-and-queue"
   ]
 }

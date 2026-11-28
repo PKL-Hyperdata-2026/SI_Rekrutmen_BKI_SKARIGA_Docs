@@ -51,3 +51,23 @@ The system separates access permissions through the `role:{role}` middleware:
 | `alumni` | Graduates: manage their profile, apply for alumni job vacancies, and complete tracer study |
 
 The `RBAC` middleware automatically allows `superadmin` to access every endpoint protected by `role:admin`.
+
+## 3. Authentication Endpoints
+
+Public endpoints (no token):
+
+- `POST /api/login`: Log in with `email` and `password` (`LoginRequest`). Returns a Sanctum token and user data.
+- `POST /api/forgot-password`: Request a password reset link by email (`ForgotPasswordRequest`, field `email`). Limited by `throttle:6,1`.
+- `POST /api/reset-password`: Save a new password (`ResetPasswordRequest`, fields `token`, `email`, `password`, `password_confirmation`). Limited by `throttle:6,1`.
+
+Endpoints that require `Authorization: Bearer <token>`:
+
+- `GET /api/me`: Data for the logged-in user, including the company relation (for HRD accounts).
+- `GET /api/me/menus`: Sidebar menus allowed for the user's role, based on the access matrix (`AccessMenuService::getUserMenus`).
+- `POST /api/logout`: Revoke the Sanctum token currently in use.
+
+The full password reset flow is described on the [Password Reset](/en/docs/business-flow/password-reset) page.
+
+## 4. Inactive Accounts
+
+The `EnsureAccountIsActive` middleware rejects requests from accounts deactivated by an Admin or Superadmin. When an account is deactivated, all of its Sanctum tokens are revoked as well, so any active session ends immediately.

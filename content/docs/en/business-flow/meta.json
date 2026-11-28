@@ -4,6 +4,9 @@
     "index",
     "vacancy-to-apply",
     "selection-stages",
-    "placement-tracer"
+    "attendance-validation",
+    "placement-tracer",
+    "notifications",
+    "password-reset"
   ]
 }

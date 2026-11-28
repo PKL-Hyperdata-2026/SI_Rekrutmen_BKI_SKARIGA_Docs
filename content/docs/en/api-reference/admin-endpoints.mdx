@@ -5,21 +5,63 @@ description: Endpoint specifications for the BKI Administrator and Superadmin mo
 
 The following endpoints are accessed by accounts with the `admin` or `superadmin` role.
 
+## Dashboard (`/api/admin/dashboard`)
+
+- `GET /api/admin/dashboard`: BKI metric summary: number of students, alumni, partner companies, job vacancies, applications, and placements.
+
 ## School & Partner Company Master Data
 
-- `/api/admin/students`: CRUD for grade 12 active student master data.
+Each master data resource provides the standard CRUD routes (`GET` list, `POST` create, `GET /{id}` detail, `PUT /{id}` update, `DELETE /{id}` delete) plus the following supporting routes:
+
+| Resource | CRUD Route | Additional Routes |
+|---|---|---|
+| Students | `/api/admin/students` | `GET /options`, `POST /{student}/portfolios`, `DELETE /{student}/portfolios/{portfolio}` |
+| Alumni | `/api/admin/alumni` | `GET /options` |
+| Partner Companies | `/api/admin/companies` | `GET /options`, `PATCH /{company}/toggle-active` |
+| Departments | `/api/admin/departments` | `GET /options`, `PATCH /{department}/toggle-active` |
+| Majors | `/api/admin/majors` | `GET /options`, `PATCH /{major}/toggle-active` |
+
+- `/api/admin/students`: CRUD for grade 12 active student master data, including uploading and deleting student portfolio documents by an admin.
 - `/api/admin/alumni`: CRUD for alumni master data (including the feature to upgrade a student to alumni).
 - `/api/admin/companies`: CRUD for partner company data and an active status toggle.
 - `/api/admin/departments`: CRUD for vocational department data.
 - `/api/admin/majors`: CRUD for competency / major data.
+- `GET /api/admin/standard-types`: Reference values (`StandardType`) per category, such as `job_type`, `stage_type`, `placement_status`, and `employment_status`.
+
+## Job Vacancies (`/api/admin/job-vacancies`)
+
+Admins can manage job vacancies on behalf of any partner company.
+
+- `GET /api/admin/job-vacancies`: List of all job vacancies.
+- `GET /api/admin/job-vacancies/options`: Dropdown options for company, status, target applicant, and job type.
+- `POST /api/admin/job-vacancies`: Create a job vacancy (`StoreJobVacancyRequest`).
+- `GET /api/admin/job-vacancies/{id}`: Job vacancy details.
+- `PUT /api/admin/job-vacancies/{id}`: Update a job vacancy (`UpdateJobVacancyRequest`).
+- `PATCH /api/admin/job-vacancies/{id}/toggle-active`: Toggle a job vacancy between active and inactive.
+- `DELETE /api/admin/job-vacancies/{id}`: Delete a job vacancy.
 
 ## Selection & Attendance Monitoring
 
 - `GET /api/admin/recruitment-selections`: View-only recap of selection progress across all job vacancies.
+- `GET /api/admin/attendances/vacancies`: Job vacancy filter options for the attendance validation page.
+- `GET /api/admin/attendances/stage-summaries`: Count of `pending` attendance records per test stage (optional `job_vacancy_id` filter).
 - `GET /api/admin/attendances/queue`: Queue of attendance records for selection test participants awaiting validation by BKI staff.
 - `GET /api/admin/attendances/history`: Attendance history for participants that have been validated.
-- `PATCH /api/admin/attendances/{id}/validate`: Validate attendance for a single participant.
-- `PATCH /api/admin/attendances/bulk-validate`: Bulk attendance validation.
+- `PATCH /api/admin/attendances/{id}/validate`: Validate attendance for a single participant (`ValidateAttendanceRequest`).
+- `PATCH /api/admin/attendances/bulk-validate`: Bulk attendance validation (`BulkValidateAttendanceRequest`, field `attendance_ids: [...]`).
+
+Both validation routes accept `validation_status` (`verified` or `rejected`), `notes` (optional, max 1000 characters), and `system_action` (optional). The full flow is described on the [Attendance Validation](/en/docs/business-flow/attendance-validation) page.
+
+## Tracer Study (`/api/admin/tracer-studies`)
+
+- `GET /api/admin/tracer-studies`: List of alumni tracer study records (paginated + filters).
+- `GET /api/admin/tracer-studies/metrics`: Summary of respondent counts per employment status.
+- `GET /api/admin/tracer-studies/options`: Dropdown options for employment status, relevance, and income range.
+- `POST /api/admin/tracer-studies/sync`: Create tracer study records from job placements that do not have one yet.
+- `POST /api/admin/tracer-studies`: Add a tracer study record (`StoreAdminTracerStudyRequest`).
+- `GET /api/admin/tracer-studies/{id}`: Tracer study details.
+- `PUT /api/admin/tracer-studies/{id}`: Update a tracer study record (`UpdateAdminTracerStudyRequest`).
+- `DELETE /api/admin/tracer-studies/{id}`: Delete a tracer study record.
 
 ## Report Recapitulation (`/api/admin/reports`)
 
@@ -29,11 +71,23 @@ The following endpoints are accessed by accounts with the `admin` or `superadmin
 - `GET /api/admin/reports/absorption`: Report on job absorption for grade 12 students and alumni.
 - `GET /api/admin/reports/tracer-study`: Tracer study report, waiting period, and distribution of work locations.
 
-## User Management (`/api/admin/users`) *(Superadmin Only)*
+## Message Templates (`/api/admin/message-templates`)
+
+- `GET /api/admin/message-templates`: List of notification and email templates.
+- `GET /api/admin/message-templates/{id}`: Template details.
+- `PUT /api/admin/message-templates/{id}`: Update `subject`, `body`, and `is_active` (`UpdateMessageTemplateRequest`).
+
+The template codes and how they work are described on the [Notifications & Message Templates](/en/docs/business-flow/notifications) page.
+
+## User & Access Management *(Superadmin Only)*
 
 - `GET /api/admin/users`: List of user accounts (students, alumni, HRD, admin).
-- `POST /api/admin/users`: Create a new account.
-- `PUT /api/admin/users/{id}`: Update account information.
-- `PATCH /api/admin/users/{id}/toggle-active`: Activate / deactivate a user account.
-- `POST /api/admin/users/{id}/reset-password`: Manual password reset by a Superadmin.
+- `GET /api/admin/users/options`: Dropdown options for role and company.
+- `POST /api/admin/users`: Create a new account (`StoreUserRequest`).
+- `GET /api/admin/users/{id}`: Account details.
+- `PUT /api/admin/users/{id}`: Update account information (`UpdateUserRequest`).
+- `PATCH /api/admin/users/{id}/toggle-active`: Activate / deactivate a user account. Deactivating an account also revokes all of its Sanctum tokens.
+- `POST /api/admin/users/{id}/reset-password`: Manual password reset by a Superadmin (`ResetUserPasswordRequest`, field `password` with at least 6 characters).
 - `DELETE /api/admin/users/{id}`: Delete a user account.
+- `GET /api/admin/access-menus`: Menu access matrix per role.
+- `POST /api/admin/access-menus`: Save the menu list for one role (`UpdateAccessMenuRequest`, fields `role` and `menu_ids: [...]`).

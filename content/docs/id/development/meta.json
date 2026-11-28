@@ -3,7 +3,9 @@
   "pages": [
     "index",
     "getting-started",
+    "environment",
     "coding-standards",
-    "testing"
+    "testing",
+    "deployment"
   ]
 }
