@@ -1,0 +1,67 @@
+---
+title: Notifications & Message Templates
+description: How the system sends in-app, real-time, and email notifications, along with their message templates
+---
+
+All notifications go through a single entry point: `NotificationService::send` (one recipient) and `NotificationService::sendMultiple` (many recipients).
+
+## 1. Delivery Flow
+
+```text
+Triggering service (job vacancy, selection, attendance, tracer) > NotificationService::send
+> MessageTemplateService::render (if an active template exists) > save to the notifications table
+> NotificationSent event > Reverb private channel user.{id} > frontend notification bell
+> (optional) Mail::queue > queue worker > SMTP
+```
+
+- If a template with the same code as the notification `type` is found, the template `subject` and `body` replace the default title and content.
+- The notification title is truncated to at most 50 characters before it is saved.
+- Emails are sent through the queue (`Mail::queue`). Notifications of type `job_vacancy` use `JobVacancyNotificationMail`, other types use `GenericMail`.
+
+## 2. Message Templates
+
+Admins manage templates through the **Message Templates** menu (`/api/admin/message-templates`). Template content supports `{variable_name}` placeholders, which are replaced with the notification data when rendered.
+
+Built-in template codes (`MessageTemplateSeeder`):
+
+| Code | Used When |
+|---|---|
+| `job_application` | An applicant submits an application |
+| `admin_review_failed` | An applicant fails the administrative selection |
+| `test_scheduled` | An applicant is scheduled for a test |
+| `test_reminder` | HRD sends a test schedule reminder |
+| `attendance_validated` | A participant's attendance is validated |
+| `attendance_rejected` | A participant's attendance is rejected |
+| `selection_accepted` | The final selection result is accepted |
+| `selection_failed` | The final selection result is not accepted |
+| `tracer_study_reminder` | Reminder to fill in the tracer study |
+
+Deactivated templates (`is_active = false`) are not used, so the notification falls back to the default title and content defined in code.
+
+The following notification types are sent without a template, so they always use the default title and content: `job_vacancy`, `job_placement`, `job_placement_update`, and `test_schedule_update`.
+
+Template placeholders use Indonesian variable names. Each service sends the following variables in the notification data:
+
+| Variable | Content |
+|---|---|
+| `{nama}` | Applicant name |
+| `{posisi}` | Job vacancy position or title |
+| `{perusahaan}` | Company name |
+| `{judul}` | Job vacancy title |
+| `{tahap}` | Test stage name |
+| `{tanggal}` | Test date, for example `05 Des 2026` |
+| `{jam}` | Test time, for example `08:00 WIB` |
+| `{lokasi}` | Test location |
+| `{catatan}` | Notes from HRD or Admin |
+
+Placeholders that the service does not send are shown as-is, so when editing a template use only the variables listed in that template's `variables` column.
+
+## 3. Automatic Tracer Study Reminders
+
+The `tracer:send-reminders` command is scheduled daily (`routes/console.php`). It finds job placements whose `start_date` (or `accepted_date` when `start_date` is empty) was exactly 3, 6, or 12 months ago, then sends a `tracer_study_reminder` notification. A reminder is not sent twice to the same user on the same day.
+
+For scheduled commands to run, the server must run `php artisan schedule:run` every minute through cron, or `php artisan schedule:work`.
+
+## 4. Reading Notifications
+
+The frontend fetches notifications from `GET /api/notification` and `GET /api/notification/unread`, then marks them as read through `PATCH /api/notification/{id}/read` or `PATCH /api/notification/read-all`.

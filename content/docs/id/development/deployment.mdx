@@ -1,0 +1,64 @@
+---
+title: Deployment & CI
+description: Pipeline GitHub Actions dan langkah deployment untuk backend, frontend, dan dokumentasi
+---
+
+Backend, frontend, dan dokumentasi berada di repositori terpisah. Masing-masing memiliki workflow `.github/workflows/deploy.yml` yang berjalan pada `pull_request` dan `push` ke branch `main`.
+
+Setiap workflow terdiri dari dua job:
+
+1. **Validate:** berjalan untuk pull request dan push. Pull request hanya bisa digabung jika job ini lolos.
+2. **Deploy to production:** berjalan setelah validasi lolos pada push ke `main`. Deployment dilakukan lewat SSH ke server dengan secret `SSH_PRIVATE_KEY`, `SSH_HOST`, `SSH_USER`, dan `SSH_PORT`.
+
+## Backend
+
+Tahap validasi:
+
+| Langkah | Perintah |
+|---|---|
+| Install dependency | `composer install --no-interaction --prefer-dist --no-progress` |
+| Siapkan environment | Salin `.env.example` dan `php artisan key:generate` |
+| Jalankan test | `composer test` |
+| Kompilasi Blade | `php artisan view:cache` |
+| Build aset | `npm ci` lalu `npm run build` |
+
+Tahap deployment di server (`/var/www/si-rekrutmen/backend`):
+
+1. `php artisan down --retry=15`
+2. Sinkronisasi source dengan `rsync`
+3. `composer install --no-dev --optimize-autoloader`
+4. `php artisan migrate --force`
+5. `php artisan view:cache`
+6. Build aset front-end
+7. `php artisan config:cache`
+8. `php artisan octane:reload`
+9. `php artisan queue:restart`
+10. `php artisan reverb:restart`
+11. `php artisan up`
+
+## Frontend
+
+Tahap validasi:
+
+| Langkah | Perintah |
+|---|---|
+| Cek variabel build | Memastikan `VITE_API_URL` dan variabel `VITE_REVERB_*` tersedia |
+| Install dependency | `bun install --frozen-lockfile` |
+| Lint | `bun run lint` |
+| Type-check & build | `bun run build` |
+
+Tahap deployment mengunggah hasil build (`dist/`) ke server dengan `rsync`, menyesuaikan kepemilikan file, lalu memvalidasi dan me-reload nginx.
+
+Test Vitest (`bun run test`) tidak dijalankan di CI, sehingga jalankan secara lokal sebelum membuat pull request.
+
+## Dokumentasi
+
+Tahap validasi:
+
+| Langkah | Perintah |
+|---|---|
+| Install dependency | `bun install --frozen-lockfile` |
+| Type-check | `bun run types:check` |
+| Build | `bun run build` |
+
+Tahap deployment menyinkronkan source ke `/var/www/si-rekrutmen/documentation`, menjalankan `bun install` dan `bun run build` di server, lalu me-reload proses PM2 `si-rekrutmen-docs`.

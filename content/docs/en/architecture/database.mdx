@@ -1,0 +1,66 @@
+---
+title: Database Schema
+description: Main PostgreSQL tables, relations between models, and reference tables
+---
+
+The database uses **PostgreSQL**. The schema is built by 35 migration files in `backend/database/migrations/` and mapped by 21 Eloquent models in `backend/app/Models/`.
+
+## Table Groups
+
+| Group | Tables | Models |
+|---|---|---|
+| Accounts & Access | `users`, `personal_access_tokens`, `password_reset_tokens`, `menus`, `access_menus` | `User`, `Menu`, `AccessMenu` |
+| School Master Data | `departments`, `majors`, `students_alumni`, `student_portfolios` | `Department`, `Major`, `StudentAlumni`, `StudentPortfolio` |
+| Companies & Job Vacancies | `companies`, `job_vacancies`, `job_vacancy_majors`, `selection_stages` | `Company`, `JobVacancy`, `SelectionStage` |
+| Selection Process | `job_applications`, `application_stage_histories`, `recruitment_attendances`, `selection_results` | `JobApplication`, `ApplicationStageHistory`, `RecruitmentAttendance`, `SelectionResult` |
+| Post-Selection | `job_placements`, `tracer_studies` | `JobPlacement`, `TracerStudy` |
+| Reference | `standard_type_categories`, `standard_types` | `StandardTypeCategory`, `StandardType` |
+| System | `notifications`, `message_templates`, `activity_logs`, `jobs`, `cache` | `Notification`, `MessageTemplate`, `ActivityLog` |
+
+## Main Relations
+
+```text
+User 1─1 StudentAlumni ─* StudentPortfolio
+User 1─1 Company ─* JobVacancy ─* SelectionStage
+JobVacancy *─* Major (job_vacancy_majors)
+Department 1─* Major 1─* StudentAlumni
+StudentAlumni 1─* JobApplication *─1 JobVacancy
+JobApplication 1─* ApplicationStageHistory 1─1 RecruitmentAttendance
+ApplicationStageHistory *─1 SelectionStage
+JobApplication 1─1 SelectionResult
+JobApplication 1─1 JobPlacement *─1 Company
+StudentAlumni 1─1 TracerStudy
+User 1─* Notification
+```
+
+- `JobApplication.current_stage_id` points to the `SelectionStage` the applicant is currently in.
+- Each time an applicant is scheduled for a test stage, the system creates one `ApplicationStageHistory` together with one `RecruitmentAttendance`.
+- Most business tables record who created and changed the data through the `created_by`, `updated_by`, and `deleted_by` columns (soft delete).
+
+## Reference Table (`standard_types`)
+
+Choice values such as statuses and types are stored as `standard_types` rows grouped by `standard_type_categories`, not as column enums. Available categories:
+
+| Category | Example Codes |
+|---|---|
+| `job_type` | `full_time`, `part_time`, `contract`, `internship` |
+| `vacancy_status` | `published`, `closed` |
+| `target_applicant` | `class_12_only`, `alumni_only`, `class_12_and_alumni` |
+| `stage_type` | `administration`, `psychological_test`, `written_test`, `coding_test`, `interview_hrd`, `interview_user`, `medical_check_up` |
+| `job_application_status` | `pending`, `in_progress`, `accepted`, `rejected` |
+| `application_stage_status` | `scheduled`, `passed`, `failed`, `absent` |
+| `attendance_status` | `present`, `leave`, `absent` |
+| `placement_status` | `active`, `resigned`, `moved` |
+| `employment_status` | `working`, `studying`, `entrepreneur`, `job_seeking` |
+| `relevance_status` | `relevant`, `not_relevant` |
+| `income_range` | `under_1m`, `1m_3m`, `3m_5m`, `above_5m` |
+| `portfolio_type` | `cv`, `sertifikat_pkl`, `sertifikat_prestasi`, `sertifikat_bahasa` |
+| `company_industry` | `software_house_it`, `manufacturing_automotive`, `finance_banking`, and others |
+| `class` | `x_rpl_1`, `xi_rpl_1`, `xii_rpl_1`, `xii_tkj_1`, `xii_dkv_1`, and others |
+
+Use `StandardType::byCategory('{category}')` to fetch reference values in the backend, and `GET /api/admin/standard-types` to fetch them from the frontend.
+
+## Migration Rules
+
+- Never modify a migration file that has already run. Schema changes are always created as a new migration.
+- The job queue (`jobs`) and cache (`cache`) use the database, so both tables are required.

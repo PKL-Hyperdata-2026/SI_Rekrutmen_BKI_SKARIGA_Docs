@@ -1,0 +1,67 @@
+---
+title: Notifikasi & Template Pesan
+description: Cara sistem mengirim notifikasi in-app, real-time, dan email beserta template pesannya
+---
+
+Semua notifikasi dikirim melalui satu pintu, yaitu `NotificationService::send` (satu penerima) dan `NotificationService::sendMultiple` (banyak penerima).
+
+## 1. Alur Pengiriman
+
+```text
+Service pemicu (lowongan, seleksi, presensi, tracer) > NotificationService::send
+> MessageTemplateService::render (jika template aktif tersedia) > simpan ke tabel notifications
+> event NotificationSent > Reverb channel private user.{id} > lonceng notifikasi frontend
+> (opsional) Mail::queue > queue worker > SMTP
+```
+
+- Jika template dengan kode yang sama dengan `type` notifikasi ditemukan, `subject` dan `body` template menggantikan judul dan isi bawaan.
+- Judul notifikasi dipotong maksimal 50 karakter sebelum disimpan.
+- Email dikirim lewat antrean (`Mail::queue`). Notifikasi bertipe `job_vacancy` memakai `JobVacancyNotificationMail`, tipe lain memakai `GenericMail`.
+
+## 2. Template Pesan
+
+Admin mengelola template melalui menu **Template Pesan** (`/api/admin/message-templates`). Isi template mendukung placeholder `{nama_variabel}` yang diganti dengan data notifikasi saat dirender.
+
+Kode template bawaan (`MessageTemplateSeeder`):
+
+| Kode | Dipakai Saat |
+|---|---|
+| `job_application` | Pelamar mengajukan lamaran |
+| `admin_review_failed` | Pelamar tidak lolos seleksi administrasi |
+| `test_scheduled` | Pelamar dijadwalkan mengikuti tes |
+| `test_reminder` | HRD mengirim pengingat jadwal tes |
+| `attendance_validated` | Kehadiran peserta divalidasi |
+| `attendance_rejected` | Kehadiran peserta ditolak |
+| `selection_accepted` | Hasil seleksi akhir diterima |
+| `selection_failed` | Hasil seleksi akhir tidak diterima |
+| `tracer_study_reminder` | Pengingat pengisian tracer study |
+
+Template yang dinonaktifkan (`is_active = false`) tidak dipakai, sehingga notifikasi kembali memakai judul dan isi bawaan dari kode.
+
+Tipe notifikasi berikut dikirim tanpa template, sehingga selalu memakai judul dan isi bawaan: `job_vacancy`, `job_placement`, `job_placement_update`, dan `test_schedule_update`.
+
+Placeholder template memakai nama variabel berbahasa Indonesia. Setiap service mengirimkan variabel berikut di data notifikasi:
+
+| Variabel | Isi |
+|---|---|
+| `{nama}` | Nama pelamar |
+| `{posisi}` | Posisi atau judul lowongan |
+| `{perusahaan}` | Nama perusahaan |
+| `{judul}` | Judul lowongan |
+| `{tahap}` | Nama tahapan tes |
+| `{tanggal}` | Tanggal tes, contoh `05 Des 2026` |
+| `{jam}` | Jam tes, contoh `08:00 WIB` |
+| `{lokasi}` | Lokasi tes |
+| `{catatan}` | Catatan dari HRD atau Admin |
+
+Placeholder yang tidak dikirim oleh service tetap tampil apa adanya, sehingga saat mengedit template gunakan hanya variabel yang tercantum di kolom `variables` template tersebut.
+
+## 3. Pengingat Otomatis Tracer Study
+
+Perintah `tracer:send-reminders` dijadwalkan harian (`routes/console.php`). Perintah ini mencari data penempatan kerja yang `start_date` (atau `accepted_date` jika `start_date` kosong) tepat 3, 6, atau 12 bulan yang lalu, lalu mengirim notifikasi `tracer_study_reminder`. Pengingat tidak dikirim dua kali ke user yang sama pada hari yang sama.
+
+Agar perintah terjadwal berjalan, server harus menjalankan `php artisan schedule:run` setiap menit melalui cron, atau `php artisan schedule:work`.
+
+## 4. Membaca Notifikasi
+
+Frontend mengambil daftar notifikasi dari `GET /api/notification` dan `GET /api/notification/unread`, lalu menandainya dibaca lewat `PATCH /api/notification/{id}/read` atau `PATCH /api/notification/read-all`.

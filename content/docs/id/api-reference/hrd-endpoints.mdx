@@ -5,6 +5,10 @@ description: Spesifikasi endpoint untuk modul HRD perusahaan mitra
 
 Semua endpoint berikut memerlukan header `Authorization: Bearer <token>` dengan akun ber-role `hrd` dan memiliki asosiasi data perusahaan (`company`).
 
+## Dashboard (`/api/hrd/dashboard`)
+
+- `GET /api/hrd/dashboard`: Ringkasan metrik perusahaan: jumlah lowongan, pelamar, peserta tes, dan penempatan.
+
 ## Lowongan Kerja (`/api/hrd/job-vacancies`)
 
 - `GET /api/hrd/job-vacancies`: Daftar lowongan kerja milik perusahaan (terpaginasi + filter).
@@ -12,7 +16,7 @@ Semua endpoint berikut memerlukan header `Authorization: Bearer <token>` dengan 
 - `GET /api/hrd/job-vacancies/options`: Opsi dropdown kategori, jurusan, dan tipe pekerjaan.
 - `POST /api/hrd/job-vacancies`: Membuat lowongan baru (`StoreHrdJobVacancyRequest`).
 - `GET /api/hrd/job-vacancies/{id}`: Detail lowongan kerja.
-- `PUT /api/hrd/job-vacancies/{id}`: Memperbarui data lowongan kerja.
+- `PUT /api/hrd/job-vacancies/{id}`: Memperbarui data lowongan kerja (`UpdateHrdJobVacancyRequest`).
 - `PATCH /api/hrd/job-vacancies/{id}/toggle-active`: Mengubah status aktif/non-aktif lowongan.
 - `DELETE /api/hrd/job-vacancies/{id}`: Menghapus data lowongan kerja (soft delete).
 
@@ -27,16 +31,55 @@ Semua endpoint berikut memerlukan header `Authorization: Bearer <token>` dengan 
 ## Agenda & Jadwal Tes (`/api/hrd/test-schedules`)
 
 - `GET /api/hrd/test-schedules`: Daftar agenda tes seleksi perusahaan.
-- `POST /api/hrd/test-schedules`: Membuat jadwal tes baru bagi pelamar yang lolos seleksi berkas.
+- `GET /api/hrd/test-schedules/options`: Opsi dropdown lowongan dan jenis tahapan tes.
+- `POST /api/hrd/test-schedules`: Membuat jadwal tes baru bagi pelamar yang lolos seleksi berkas (`StoreHrdTestScheduleRequest`).
 - `GET /api/hrd/test-schedules/{id}`: Detail jadwal tes.
+- `PUT /api/hrd/test-schedules/{id}`: Memperbarui jadwal tes (`UpdateHrdTestScheduleRequest`).
+- `DELETE /api/hrd/test-schedules/{id}`: Menghapus jadwal tes.
 - `GET /api/hrd/test-schedules/{id}/participants`: Daftar peserta yang dialokasikan pada tes ini.
 - `POST /api/hrd/test-schedules/{id}/remind-all`: Mengirim notifikasi pengingat ke seluruh peserta tes.
 - `POST /api/hrd/test-schedules/{id}/participants/{participantId}/remind`: Mengirim pengingat ke peserta tertentu.
 
-## Hasil Seleksi & Penempatan (`/api/hrd/selection-results` & `/api/hrd/job-placements`)
+Field utama `StoreHrdTestScheduleRequest`:
+
+| Field | Aturan |
+|---|---|
+| `name` | Wajib, maks 255 karakter |
+| `job_vacancy_id` | Wajib, ID lowongan yang valid |
+| `stage_type_id` | Opsional, ID jenis tahapan (`stage_type`) |
+| `minimum_score` | Wajib, angka 0 sampai 1000 |
+| `scheduled_date` | Wajib, tanggal |
+| `scheduled_time` | Wajib, format `HH:mm` atau `HH:mm:ss` |
+| `location` | Wajib, maks 255 karakter |
+| `description` | Opsional |
+| `send_notification` | Opsional, boolean. Mengirim notifikasi jadwal tes ke peserta |
+| `application_ids` | Opsional, array ID lamaran yang diikutkan |
+
+## Hasil Seleksi (`/api/hrd/selection-results`)
 
 - `GET /api/hrd/selection-results`: Daftar evaluasi nilai peserta tes seleksi.
+- `GET /api/hrd/selection-results/options`: Opsi filter lowongan dan keputusan.
 - `POST /api/hrd/selection-results/{applicationId}`: Menyimpan skor psikotes, interview, MCU, nilai akhir, catatan, dan berkas surat keputusan (`StoreHrdSelectionResultRequest`).
 - `PATCH /api/hrd/selection-results/{applicationId}/decision`: Mengubah keputusan kelulusan peserta (`UpdateHrdSelectionDecisionRequest`).
-- `POST /api/hrd/selection-results/publish`: Mempublikasikan hasil seleksi final (`PublishHrdSelectionResultRequest`).
+- `POST /api/hrd/selection-results/draft`: Menyimpan hasil seleksi satu lowongan sebagai draf tanpa mengirim notifikasi (`HrdSelectionResultDraftRequest`, field `job_vacancy_id`).
+- `POST /api/hrd/selection-results/publish`: Mempublikasikan hasil seleksi final satu lowongan (`PublishHrdSelectionResultRequest`, field `job_vacancy_id`).
+
+| Field | Aturan |
+|---|---|
+| `psychotest_score`, `interview_score`, `mcu_score`, `final_score` | Opsional, angka 0 sampai 100 |
+| `decision` | `diterima`, `tidak_diterima`, `cadangan`, atau `pending` |
+| `notes` | Opsional, maks 1000 karakter |
+| `letter_file` | Opsional, PDF/JPG/JPEG/PNG maks 10MB |
+
+## Penempatan Kerja (`/api/hrd/job-placements`)
+
 - `GET /api/hrd/job-placements`: Daftar data siswa/alumni yang telah ditempatkan bekerja di perusahaan.
+- `GET /api/hrd/job-placements/metrics`: Ringkasan jumlah penempatan per status.
+- `GET /api/hrd/job-placements/options`: Opsi dropdown status penempatan dan lamaran terkait.
+- `GET /api/hrd/students-alumni`: Pencarian siswa/alumni untuk dipilih pada form penempatan (terpaginasi, parameter `search`).
+- `POST /api/hrd/job-placements`: Menambahkan data penempatan (`StoreJobPlacementRequest`).
+- `GET /api/hrd/job-placements/{id}`: Detail penempatan.
+- `PUT /api/hrd/job-placements/{id}`: Memperbarui data penempatan dan evaluasi masa kerja (`UpdateJobPlacementRequest`).
+- `DELETE /api/hrd/job-placements/{id}`: Menghapus data penempatan.
+
+Field utama `StoreJobPlacementRequest`: `student_alumni_id`, `company_id`, `position`, `job_application_id`, `placement_status_id`, `accepted_date`, `start_date` (tidak boleh sebelum `accepted_date`), dan `notes`.

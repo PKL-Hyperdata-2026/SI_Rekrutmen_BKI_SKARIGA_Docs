@@ -1,0 +1,48 @@
+---
+title: Environment Variables
+description: List of backend and frontend environment variables and what they do
+---
+
+Each application reads its configuration from its own `.env` file. Copy `.env.example` to `.env`, then fill in the values. Never commit a `.env` file.
+
+## Backend (`backend/.env`)
+
+| Variable | Purpose |
+|---|---|
+| `APP_NAME`, `APP_ENV`, `APP_KEY`, `APP_DEBUG`, `APP_URL` | Laravel application identity and mode. `APP_DEBUG` must be `false` in production so stack traces are not leaked |
+| `FRONTEND_URL` | Frontend base URL, used for password reset links in emails |
+| `ALLOWED_ORIGINS` | List of origins allowed by CORS |
+| `APP_LOCALE`, `APP_FALLBACK_LOCALE`, `APP_FAKER_LOCALE` | Application language and faker data locale |
+| `BCRYPT_ROUNDS` | Number of password hashing rounds |
+| `LOG_CHANNEL`, `LOG_STACK`, `LOG_LEVEL` | Logging configuration |
+| `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | PostgreSQL connection (`DB_CONNECTION=pgsql`) |
+| `SESSION_DRIVER`, `SESSION_LIFETIME` | Session configuration |
+| `BROADCAST_CONNECTION` | Broadcasting driver (`reverb`) |
+| `QUEUE_CONNECTION` | Queue driver (`database`) |
+| `CACHE_STORE` | Cache driver (`database`) |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Redis connection, optional |
+| `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Email delivery over SMTP |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET` | S3 storage, optional |
+
+The Reverb variables are generated automatically by `php artisan reverb:install`:
+
+| Variable | Purpose |
+|---|---|
+| `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET` | Reverb application credentials. `REVERB_APP_KEY` must match `VITE_REVERB_APP_KEY` in the frontend |
+| `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | Reverb address the backend uses when broadcasting events |
+| `REVERB_SERVER_HOST`, `REVERB_SERVER_PORT` | Address and port where the Reverb server listens for connections |
+
+## Frontend (`frontend/.env`)
+
+| Variable | Purpose |
+|---|---|
+| `VITE_BASE_URL` | Frontend application base URL |
+| `VITE_API_URL` | Backend API base URL, used by the Axios client in `src/api/axios.ts` |
+| `VITE_PORT` | Vite dev server port |
+| `VITE_REVERB_APP_KEY`, `VITE_REVERB_HOST`, `VITE_REVERB_PORT`, `VITE_REVERB_SCHEME` | Laravel Echo connection to the Reverb server |
+
+`VITE_*` variables are read at build time, so changing a value requires a rebuild. The frontend CI pipeline checks these required variables before building.
+
+## Documentation (`documentation/`)
+
+The documentation site does not need any environment variables.

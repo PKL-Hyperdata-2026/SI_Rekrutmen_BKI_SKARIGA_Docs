@@ -1,0 +1,42 @@
+---
+title: Attendance Validation
+description: Flow for recording and validating selection test participant attendance by the BKI Admin
+---
+
+Every selection test participant has one attendance record (`recruitment_attendances`) per test stage. The BKI Admin validates that record before the participant moves on to the evaluation stage.
+
+## 1. Creating the Attendance Record
+
+```text
+HRD creates a test schedule > POST /api/hrd/test-schedules > TestScheduleService
+> ApplicationStageHistory::create (scheduled status) > RecruitmentAttendance::create
+> application current_stage_id updated > test schedule notification (if send_notification = true)
+```
+
+New attendance records are created with a `validation_status` of `pending` and enter the BKI Admin validation queue.
+
+## 2. Validation Queue
+
+The BKI Admin opens the **Attendance Validation** page, which calls:
+
+- `GET /api/admin/attendances/vacancies`: job vacancy filter options.
+- `GET /api/admin/attendances/stage-summaries`: count of `pending` attendance records per test stage.
+- `GET /api/admin/attendances/queue`: list of attendance records with `pending` status.
+- `GET /api/admin/attendances/history`: list of attendance records with `verified` or `rejected` status, sorted by the most recent validation time.
+
+## 3. Validation Process
+
+```text
+Admin selects a participant > PATCH /api/admin/attendances/{id}/validate (or bulk-validate)
+> ValidateAttendanceRequest > RecruitmentAttendanceService::validateAttendance
+> check validation_status is still pending > save status, validated_by, validated_at
+> attendance_validated / attendance_rejected notification to the participant
+```
+
+| `validation_status` | Attendance Status | Effect on the Application |
+|---|---|---|
+| `verified` | `present` | The participant continues to the selection result evaluation stage |
+| `rejected` | `absent` | The application stage status is changed to `absent` |
+
+- Attendance that has already been validated cannot be validated again. Requests for attendance that is not `pending` are rejected.
+- Bulk validation (`bulk-validate`) applies the same `validation_status` and `notes` to every `attendance_ids` entry.

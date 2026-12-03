@@ -1,0 +1,21 @@
+---
+title: Shared Endpoints
+description: Notification and broadcasting endpoints used by every role
+---
+
+The following endpoints are accessible to every logged-in role with the `Authorization: Bearer <token>` header.
+
+## Notifications (`/api/notification`)
+
+- `GET /api/notification`: List of the user's notifications (paginated, 15 per page).
+- `GET /api/notification/unread`: List of unread notifications.
+- `PATCH /api/notification/{id}/read`: Mark a single notification as read.
+- `PATCH /api/notification/read-all`: Mark all notifications as read.
+
+## Broadcasting (`/api/broadcasting/auth`)
+
+- `POST /api/broadcasting/auth`: Authorize a subscription to a Laravel Reverb private channel. Called automatically by Laravel Echo in the frontend.
+
+This endpoint is protected by the `auth:sanctum` and `EnsureAccountIsActive` middleware. Users may only subscribe to their own `user.{id}` channel. The channel ID can be a numeric ID or an encrypted ID.
+
+Real-time events are explained on the [Real-Time & Queue](/en/docs/architecture/realtime-and-queue) page.

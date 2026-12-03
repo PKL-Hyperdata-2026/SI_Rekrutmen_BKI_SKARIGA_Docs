@@ -5,6 +5,7 @@
     "auth-and-rbac",
     "hrd-endpoints",
     "student-endpoints",
-    "admin-endpoints"
+    "admin-endpoints",
+    "shared-endpoints"
   ]
 }

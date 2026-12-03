@@ -5,6 +5,10 @@ description: Endpoint specification for the partner company HRD module
 
 All of the following endpoints require an `Authorization: Bearer <token>` header, using an account with the `hrd` role that is linked to a company record (`company`).
 
+## Dashboard (`/api/hrd/dashboard`)
+
+- `GET /api/hrd/dashboard`: Company metric summary: number of job vacancies, applicants, test participants, and placements.
+
 ## Job Vacancies (`/api/hrd/job-vacancies`)
 
 - `GET /api/hrd/job-vacancies`: List of job vacancies belonging to the company (paginated + filters).
@@ -12,7 +16,7 @@ All of the following endpoints require an `Authorization: Bearer <token>` header
 - `GET /api/hrd/job-vacancies/options`: Dropdown options for categories, majors, and job types.
 - `POST /api/hrd/job-vacancies`: Create a new job vacancy (`StoreHrdJobVacancyRequest`).
 - `GET /api/hrd/job-vacancies/{id}`: Job vacancy details.
-- `PUT /api/hrd/job-vacancies/{id}`: Update job vacancy data.
+- `PUT /api/hrd/job-vacancies/{id}`: Update job vacancy data (`UpdateHrdJobVacancyRequest`).
 - `PATCH /api/hrd/job-vacancies/{id}/toggle-active`: Toggle a job vacancy between active and inactive.
 - `DELETE /api/hrd/job-vacancies/{id}`: Delete a job vacancy (soft delete).
 
@@ -27,16 +31,55 @@ All of the following endpoints require an `Authorization: Bearer <token>` header
 ## Test Agenda & Schedules (`/api/hrd/test-schedules`)
 
 - `GET /api/hrd/test-schedules`: List of the company's selection test agendas.
-- `POST /api/hrd/test-schedules`: Create a new test schedule for applicants who passed the document selection.
+- `GET /api/hrd/test-schedules/options`: Dropdown options for job vacancies and test stage types.
+- `POST /api/hrd/test-schedules`: Create a new test schedule for applicants who passed the document selection (`StoreHrdTestScheduleRequest`).
 - `GET /api/hrd/test-schedules/{id}`: Test schedule details.
+- `PUT /api/hrd/test-schedules/{id}`: Update a test schedule (`UpdateHrdTestScheduleRequest`).
+- `DELETE /api/hrd/test-schedules/{id}`: Delete a test schedule.
 - `GET /api/hrd/test-schedules/{id}/participants`: List of participants allocated to this test.
 - `POST /api/hrd/test-schedules/{id}/remind-all`: Send a reminder notification to all test participants.
 - `POST /api/hrd/test-schedules/{id}/participants/{participantId}/remind`: Send a reminder to a specific participant.
 
-## Selection Results & Placement (`/api/hrd/selection-results` & `/api/hrd/job-placements`)
+Main `StoreHrdTestScheduleRequest` fields:
+
+| Field | Rule |
+|---|---|
+| `name` | Required, max 255 characters |
+| `job_vacancy_id` | Required, a valid job vacancy ID |
+| `stage_type_id` | Optional, stage type ID (`stage_type`) |
+| `minimum_score` | Required, number from 0 to 1000 |
+| `scheduled_date` | Required, date |
+| `scheduled_time` | Required, `HH:mm` or `HH:mm:ss` format |
+| `location` | Required, max 255 characters |
+| `description` | Optional |
+| `send_notification` | Optional, boolean. Sends a test schedule notification to participants |
+| `application_ids` | Optional, array of application IDs to include |
+
+## Selection Results (`/api/hrd/selection-results`)
 
 - `GET /api/hrd/selection-results`: List of score evaluations for selection test participants.
+- `GET /api/hrd/selection-results/options`: Filter options for job vacancy and decision.
 - `POST /api/hrd/selection-results/{applicationId}`: Save psychotest, interview, and MCU scores, the final score, notes, and the decision letter document (`StoreHrdSelectionResultRequest`).
 - `PATCH /api/hrd/selection-results/{applicationId}/decision`: Change a participant's pass/fail decision (`UpdateHrdSelectionDecisionRequest`).
-- `POST /api/hrd/selection-results/publish`: Publish the final selection results (`PublishHrdSelectionResultRequest`).
+- `POST /api/hrd/selection-results/draft`: Save the selection results of one job vacancy as a draft without sending notifications (`HrdSelectionResultDraftRequest`, field `job_vacancy_id`).
+- `POST /api/hrd/selection-results/publish`: Publish the final selection results of one job vacancy (`PublishHrdSelectionResultRequest`, field `job_vacancy_id`).
+
+| Field | Rule |
+|---|---|
+| `psychotest_score`, `interview_score`, `mcu_score`, `final_score` | Optional, number from 0 to 100 |
+| `decision` | `diterima`, `tidak_diterima`, `cadangan`, or `pending` |
+| `notes` | Optional, max 1000 characters |
+| `letter_file` | Optional, PDF/JPG/JPEG/PNG up to 10MB |
+
+## Job Placements (`/api/hrd/job-placements`)
+
 - `GET /api/hrd/job-placements`: List of students/alumni who have been placed in jobs at the company.
+- `GET /api/hrd/job-placements/metrics`: Summary of placement counts per status.
+- `GET /api/hrd/job-placements/options`: Dropdown options for placement status and related applications.
+- `GET /api/hrd/students-alumni`: Search students/alumni to select in the placement form (paginated, `search` parameter).
+- `POST /api/hrd/job-placements`: Add a placement record (`StoreJobPlacementRequest`).
+- `GET /api/hrd/job-placements/{id}`: Placement details.
+- `PUT /api/hrd/job-placements/{id}`: Update placement data and work period evaluation (`UpdateJobPlacementRequest`).
+- `DELETE /api/hrd/job-placements/{id}`: Delete a placement record.
+
+Main `StoreJobPlacementRequest` fields: `student_alumni_id`, `company_id`, `position`, `job_application_id`, `placement_status_id`, `accepted_date`, `start_date` (cannot be before `accepted_date`), and `notes`.

@@ -1,0 +1,44 @@
+---
+title: Real-Time & Queue
+description: Broadcasting notifikasi lewat Laravel Reverb, antrean email, dan perintah terjadwal
+---
+
+Selain request HTTP biasa, backend menjalankan tiga proses latar belakang: server WebSocket **Laravel Reverb**, **queue worker**, dan **scheduler**.
+
+## 1. Broadcasting dengan Laravel Reverb
+
+```text
+NotificationService::send > event NotificationSent > Reverb > channel private user.{id}
+> Laravel Echo (pusher-js) di frontend > event notification.sent > lonceng notifikasi diperbarui
+```
+
+- Event `NotificationSent` dikirim ke private channel `user.{id}` dengan nama event `notification.sent`.
+- Frontend berlangganan channel melalui Laravel Echo. Otorisasi channel dilakukan lewat `POST /api/broadcasting/auth` dengan token Sanctum.
+- Channel `user.{id}` (`routes/channels.php`) hanya mengizinkan user yang ID-nya sama dengan `{id}`. Nilai `{id}` boleh berupa ID numerik atau ID terenkripsi.
+- Pada pengiriman massal (`sendMultiple`), event hanya di-broadcast jika `BROADCAST_CONNECTION` bukan `null` dan key Reverb atau Pusher sudah diisi.
+
+## 2. Queue Worker
+
+Backend memakai driver antrean `database` (`QUEUE_CONNECTION=database`). Pekerjaan yang masuk antrean:
+
+- `ResetPasswordMail` (mengimplementasikan `ShouldQueue`).
+- Email notifikasi yang dikirim dengan `Mail::queue` (`GenericMail` dan `JobVacancyNotificationMail`).
+
+Jika queue worker tidak berjalan, API tetap merespons sukses tetapi email tidak pernah terkirim. Di lingkungan lokal, `composer dev` sudah menjalankan `php artisan queue:listen` bersama server dan Vite.
+
+## 3. Scheduler
+
+| Perintah | Jadwal | Fungsi |
+|---|---|---|
+| `tracer:send-reminders` | Harian | Mengirim pengingat tracer study pada bulan ke-3, ke-6, dan ke-12 masa kerja |
+
+Scheduler membutuhkan cron `* * * * * php artisan schedule:run` di server, atau `php artisan schedule:work` di lingkungan lokal.
+
+## 4. Proses yang Harus Berjalan
+
+| Proses | Perintah | Diperlukan Untuk |
+|---|---|---|
+| HTTP server | `php artisan octane:start` (produksi) / `php artisan serve` (lokal) | Seluruh endpoint API |
+| WebSocket | `php artisan reverb:start` | Notifikasi real-time |
+| Queue worker | `php artisan queue:work` | Pengiriman email |
+| Scheduler | `php artisan schedule:run` (cron) | Pengingat tracer study |

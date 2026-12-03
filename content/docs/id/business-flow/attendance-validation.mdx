@@ -1,0 +1,42 @@
+---
+title: Validasi Presensi
+description: Alur pencatatan dan validasi kehadiran peserta tes seleksi oleh Admin BKI
+---
+
+Setiap peserta tes seleksi memiliki satu catatan presensi (`recruitment_attendances`) per tahapan tes. Admin BKI memvalidasi catatan tersebut sebelum peserta diproses ke tahap evaluasi.
+
+## 1. Pembuatan Catatan Presensi
+
+```text
+HRD membuat jadwal tes > POST /api/hrd/test-schedules > TestScheduleService
+> ApplicationStageHistory::create (status scheduled) > RecruitmentAttendance::create
+> current_stage_id lamaran diperbarui > notifikasi jadwal tes (jika send_notification = true)
+```
+
+Catatan presensi baru dibuat dengan `validation_status` bernilai `pending` dan masuk ke antrean validasi Admin BKI.
+
+## 2. Antrean Validasi
+
+Admin BKI membuka halaman **Validasi Presensi** yang memanggil:
+
+- `GET /api/admin/attendances/vacancies`: opsi filter lowongan.
+- `GET /api/admin/attendances/stage-summaries`: jumlah presensi `pending` per tahapan tes.
+- `GET /api/admin/attendances/queue`: daftar presensi berstatus `pending`.
+- `GET /api/admin/attendances/history`: daftar presensi berstatus `verified` atau `rejected`, diurutkan dari waktu validasi terbaru.
+
+## 3. Proses Validasi
+
+```text
+Admin memilih peserta > PATCH /api/admin/attendances/{id}/validate (atau bulk-validate)
+> ValidateAttendanceRequest > RecruitmentAttendanceService::validateAttendance
+> cek validation_status masih pending > simpan status, validated_by, validated_at
+> notifikasi attendance_validated / attendance_rejected ke peserta
+```
+
+| `validation_status` | Status Kehadiran | Dampak pada Lamaran |
+|---|---|---|
+| `verified` | `present` | Peserta lanjut ke tahap evaluasi hasil seleksi |
+| `rejected` | `absent` | Status tahapan lamaran diubah menjadi `absent` |
+
+- Presensi yang sudah divalidasi tidak dapat divalidasi ulang. Request terhadap presensi yang bukan `pending` ditolak.
+- Validasi massal (`bulk-validate`) menerapkan `validation_status` dan `notes` yang sama ke seluruh `attendance_ids`.

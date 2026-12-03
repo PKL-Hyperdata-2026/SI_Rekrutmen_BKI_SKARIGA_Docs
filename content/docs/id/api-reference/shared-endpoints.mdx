@@ -1,0 +1,21 @@
+---
+title: Endpoint Bersama
+description: Endpoint notifikasi dan broadcasting yang dipakai semua role
+---
+
+Endpoint berikut dapat diakses oleh semua role yang sudah login dengan header `Authorization: Bearer <token>`.
+
+## Notifikasi (`/api/notification`)
+
+- `GET /api/notification`: Daftar notifikasi milik user (terpaginasi, 15 per halaman).
+- `GET /api/notification/unread`: Daftar notifikasi yang belum dibaca.
+- `PATCH /api/notification/{id}/read`: Menandai satu notifikasi sebagai sudah dibaca.
+- `PATCH /api/notification/read-all`: Menandai seluruh notifikasi sebagai sudah dibaca.
+
+## Broadcasting (`/api/broadcasting/auth`)
+
+- `POST /api/broadcasting/auth`: Otorisasi langganan private channel Laravel Reverb. Dipanggil otomatis oleh Laravel Echo di frontend.
+
+Endpoint ini dilindungi middleware `auth:sanctum` dan `EnsureAccountIsActive`. User hanya diizinkan berlangganan channel `user.{id}` miliknya sendiri. ID channel dapat berupa ID numerik atau ID terenkripsi.
+
+Penjelasan event real-time ada di halaman [Real-Time & Queue](/id/docs/architecture/realtime-and-queue).

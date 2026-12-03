@@ -1,0 +1,48 @@
+---
+title: Variabel Environment
+description: Daftar variabel environment backend dan frontend beserta fungsinya
+---
+
+Setiap aplikasi membaca konfigurasi dari file `.env` masing-masing. Salin `.env.example` menjadi `.env`, lalu isi nilainya. Jangan pernah meng-commit file `.env`.
+
+## Backend (`backend/.env`)
+
+| Variabel | Fungsi |
+|---|---|
+| `APP_NAME`, `APP_ENV`, `APP_KEY`, `APP_DEBUG`, `APP_URL` | Identitas dan mode aplikasi Laravel. `APP_DEBUG` wajib `false` di produksi agar stack trace tidak bocor |
+| `FRONTEND_URL` | Basis URL frontend, dipakai untuk tautan reset password di email |
+| `ALLOWED_ORIGINS` | Daftar origin yang diizinkan CORS |
+| `APP_LOCALE`, `APP_FALLBACK_LOCALE`, `APP_FAKER_LOCALE` | Bahasa aplikasi dan data faker |
+| `BCRYPT_ROUNDS` | Jumlah putaran hashing password |
+| `LOG_CHANNEL`, `LOG_STACK`, `LOG_LEVEL` | Konfigurasi log |
+| `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Koneksi PostgreSQL (`DB_CONNECTION=pgsql`) |
+| `SESSION_DRIVER`, `SESSION_LIFETIME` | Konfigurasi session |
+| `BROADCAST_CONNECTION` | Driver broadcasting (`reverb`) |
+| `QUEUE_CONNECTION` | Driver antrean (`database`) |
+| `CACHE_STORE` | Driver cache (`database`) |
+| `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | Koneksi Redis, opsional |
+| `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | Pengiriman email lewat SMTP |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION`, `AWS_BUCKET` | Penyimpanan S3, opsional |
+
+Variabel Reverb dibuat otomatis oleh `php artisan reverb:install`:
+
+| Variabel | Fungsi |
+|---|---|
+| `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET` | Kredensial aplikasi Reverb. `REVERB_APP_KEY` harus sama dengan `VITE_REVERB_APP_KEY` di frontend |
+| `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | Alamat Reverb yang dipakai backend saat mem-broadcast event |
+| `REVERB_SERVER_HOST`, `REVERB_SERVER_PORT` | Alamat dan port tempat server Reverb mendengarkan koneksi |
+
+## Frontend (`frontend/.env`)
+
+| Variabel | Fungsi |
+|---|---|
+| `VITE_BASE_URL` | Basis URL aplikasi frontend |
+| `VITE_API_URL` | Basis URL API backend, dipakai oleh client Axios di `src/api/axios.ts` |
+| `VITE_PORT` | Port Vite dev server |
+| `VITE_REVERB_APP_KEY`, `VITE_REVERB_HOST`, `VITE_REVERB_PORT`, `VITE_REVERB_SCHEME` | Koneksi Laravel Echo ke server Reverb |
+
+Variabel `VITE_*` dibaca saat build, sehingga perubahan nilai membutuhkan build ulang. Pipeline CI frontend memeriksa variabel wajib ini sebelum build.
+
+## Dokumentasi (`documentation/`)
+
+Situs dokumentasi tidak membutuhkan variabel environment.
